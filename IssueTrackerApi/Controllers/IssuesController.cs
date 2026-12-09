@@ -24,6 +24,9 @@ namespace IssueTrackerApi.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateIssue(CreateIssueDto dto)
         {
+            if (!await _context.Projects.AnyAsync(project => project.Id == dto.ProjectId))
+                return NotFound("Project not found");
+
             var issue = new Issue
             {
                 Title = dto.Title,
@@ -74,6 +77,9 @@ namespace IssueTrackerApi.Controllers
 
             if (issue == null)
                 return NotFound();
+
+            if (!await _context.Users.AnyAsync(user => user.Id == userId))
+                return NotFound("User not found");
 
             issue.AssignedUserId = userId;
 
