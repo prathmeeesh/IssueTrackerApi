@@ -3,6 +3,7 @@ using IssueTrackerApi.DTOs;
 using IssueTrackerApi.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using System.Security.Claims;
 
@@ -28,6 +29,9 @@ namespace IssueTrackerApi.Controllers
             {
                 return Unauthorized();
             }
+
+            if (!await _context.Issues.AnyAsync(issue => issue.Id == dto.IssueId))
+                return NotFound("Issue not found");
 
             var comment = new Comment
             {

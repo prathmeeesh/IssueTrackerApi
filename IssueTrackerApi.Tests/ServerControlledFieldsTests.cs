@@ -10,6 +10,34 @@ namespace IssueTrackerApi.Tests;
 public class ServerControlledFieldsTests
 {
     [Fact]
+    public async Task MissingReferences_RefuseWritesAndPreserveExistingAssignment()
+    {
+        using var app = new IssueTrackerApiFactory();
+        var actor = await app.SeedUserAsync();
+        var issue = await app.SeedIssueAsync();
+        using var client = app.CreateApiClient(actor);
+        var token = TestContext.Current.CancellationToken;
+        const int missingId = int.MaxValue;
+
+        using var assigned = await client.PutAsync($"/api/issues/{issue.Id}/assign/{actor.Id}", null, token);
+        assigned.EnsureSuccessStatusCode();
+        using var create = await client.PostAsJsonAsync("/api/issues",
+            new { Title = "Orphan", Description = "Test", Priority = "High", ProjectId = missingId }, token);
+        using var comment = await client.PostAsJsonAsync("/api/comments",
+            new { IssueId = missingId, Message = "Orphan" }, token);
+        using var reassign = await client.PutAsync($"/api/issues/{issue.Id}/assign/{missingId}", null, token);
+
+        Assert.Equal(HttpStatusCode.NotFound, create.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, comment.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, reassign.StatusCode);
+        using var db = app.CreateDbContext();
+        var stored = await db.Issues.SingleAsync(token);
+        Assert.Equal(issue.Id, stored.Id);
+        Assert.Equal(actor.Id, stored.AssignedUserId);
+        Assert.False(await db.Comments.AnyAsync(token));
+    }
+
+    [Fact]
     public async Task CreateIssue_BindsProjectButIgnoresClientStatusIdentityAssignmentAndTimestamp()
     {
         using var app = new IssueTrackerApiFactory();
